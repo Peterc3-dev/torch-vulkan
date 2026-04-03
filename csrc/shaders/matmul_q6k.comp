@@ -24,7 +24,7 @@ layout(set = 0, binding = 0) readonly buffer BufA { float a[]; };
 layout(set = 0, binding = 1) readonly buffer BufW { uint w[]; };
 layout(set = 0, binding = 2) writeonly buffer BufC { float c[]; };
 
-layout(push_constant) uniform PushConstants { uint K; uint N; } params;
+layout(push_constant) uniform PushConstants { uint K; uint N; uint out_offset; } params;
 
 uint rb(uint base_u32, uint byte_off) {
     return (w[base_u32 + (byte_off >> 2u)] >> ((byte_off & 3u) * 8u)) & 0xFFu;
@@ -102,5 +102,5 @@ void main() {
     }
 
     float sum = subgroupAdd(partial);
-    if (tid == 0u) c[n] = sum;
+    if (tid == 0u) c[n + params.out_offset] = sum;
 }
