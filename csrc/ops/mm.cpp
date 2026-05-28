@@ -297,6 +297,24 @@ at::Tensor& vulkan_copy_(at::Tensor& self, const at::Tensor& src, bool non_block
   return self;
 }
 
+// _copy_from_and_resize — used by torch.randn(..., device="vulkan") path
+at::Tensor vulkan_copy_from_and_resize(const at::Tensor& self, const at::Tensor& dst) {
+  TORCH_CHECK(self.scalar_type() == dst.scalar_type(),
+      "vulkan _copy_from_and_resize: dtype mismatch (", self.scalar_type(), " vs ", dst.scalar_type(), ")");
+  TORCH_CHECK(self.numel() == dst.numel(),
+      "vulkan _copy_from_and_resize: numel mismatch (", self.numel(), " vs ", dst.numel(), ")");
+  return dst.copy_(self, false);
+}
+
+// _copy_from — generic cross-device copy entry point
+at::Tensor vulkan_copy_from(const at::Tensor& self, const at::Tensor& dst, bool non_blocking) {
+  TORCH_CHECK(self.scalar_type() == dst.scalar_type(),
+      "vulkan _copy_from: dtype mismatch (", self.scalar_type(), " vs ", dst.scalar_type(), ")");
+  TORCH_CHECK(self.numel() == dst.numel(),
+      "vulkan _copy_from: numel mismatch (", self.numel(), " vs ", dst.numel(), ")");
+  return dst.copy_(self, non_blocking);
+}
+
 // empty.memory_format
 at::Tensor empty_memory_format(
     at::IntArrayRef size, std::optional<at::ScalarType> dtype,
@@ -758,6 +776,8 @@ TORCH_LIBRARY_IMPL(aten, PrivateUse1, m) {
   m.impl("native_layer_norm", &vulkan_layer_norm);
   m.impl("_to_copy", &vulkan_to_copy);
   m.impl("copy_", &vulkan_copy_);
+  m.impl("_copy_from_and_resize", &vulkan_copy_from_and_resize);
+  m.impl("_copy_from", &vulkan_copy_from);
   m.impl("gelu", &vulkan_gelu);
   m.impl("embedding", &vulkan_embedding);
   m.impl("addmm", &vulkan_addmm);

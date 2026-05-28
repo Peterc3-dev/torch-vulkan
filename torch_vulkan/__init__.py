@@ -25,6 +25,17 @@ import torch
 # Load the C++ extension — this registers PrivateUse1 as "vulkan"
 from torch_vulkan import _C
 
+# Add a `.vulkan()` tensor method (and module method) so x.vulkan() works,
+# mirroring x.cuda(). Prefer PyTorch's official generator; fall back to a
+# minimal shim if it raises (e.g. on double-registration).
+try:
+    torch.utils.generate_methods_for_privateuse1_backend(
+        for_tensor=True, for_module=True, for_storage=False
+    )
+except Exception as e:
+    import warnings; warnings.warn(f"generate_methods_for_privateuse1_backend failed, using .vulkan() shim: {e}")
+    torch.Tensor.vulkan = lambda self, *a, **k: self.to("vulkan")
+
 # Point the shader loader at our bundled .spv files
 _shader_dir = os.path.join(os.path.dirname(__file__), "..", "csrc", "shaders")
 if os.path.isdir(_shader_dir):
