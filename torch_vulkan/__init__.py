@@ -9,17 +9,20 @@ Usage:
     print(torch_vulkan.is_available())
     print(torch_vulkan.device_name())
 
-    # Create tensors on Vulkan device
-    a = torch.randn(64, 64, device="vulkan")
-    b = torch.randn(64, 64, device="vulkan")
-    c = torch.mm(a, b)  # runs matmul.spv on GPU
+    # Create on CPU, then move to the Vulkan device (the supported path):
+    a = torch.randn(64, 64).to("vulkan")
+    b = torch.randn(64, 64).to("vulkan")
+    c = torch.mm(a, b)  # runs matmul_tiled.spv on GPU
+    c.cpu()             # bring the result back
 
-    # Or move existing tensors
-    x = torch.randn(128, 128)
-    x_vk = x.vulkan()
+    # torch.empty(..., device="vulkan") and torch.tensor(data, device="vulkan")
+    # also work. The torch.randn(..., device="vulkan") constructor and the
+    # .vulkan() method are only partially wired -- see the README Limitations
+    # section. Prefer .to("vulkan").
 """
 
 import os
+
 import torch
 
 # Load the C++ extension — this registers PrivateUse1 as "vulkan"
@@ -33,13 +36,21 @@ try:
         for_tensor=True, for_module=True, for_storage=False
     )
 except Exception as e:
-    import warnings; warnings.warn(f"generate_methods_for_privateuse1_backend failed, using .vulkan() shim: {e}")
+    import warnings
+    warnings.warn(
+        f"generate_methods_for_privateuse1_backend failed, using .vulkan() shim: {e}"
+    )
     torch.Tensor.vulkan = lambda self, *a, **k: self.to("vulkan")
 
-# Point the shader loader at our bundled .spv files
+# Point the shader loader at our bundled .spv files.
 _shader_dir = os.path.join(os.path.dirname(__file__), "..", "csrc", "shaders")
 if os.path.isdir(_shader_dir):
-    _C._set_shader_dir(os.path.abspath(_shader_dir))
+    _abs_shader_dir = os.path.abspath(_shader_dir)
+    _C._set_shader_dir(_abs_shader_dir)
+    # The raw VulkanEngine (used by the mm_raw path) is constructed lazily and
+    # reads its shader directory from this env var, so it resolves to the same
+    # bundled shaders instead of a hardcoded default.
+    os.environ.setdefault("TORCH_VULKAN_SHADER_DIR", _abs_shader_dir)
 
 
 def is_available() -> bool:
@@ -81,4 +92,5 @@ def clear_algorithm_cache():
 # Register as torch.vulkan so .to("vulkan") works
 # PyTorch's PrivateUse1 dispatch does "import torch.<backend_name>"
 import sys
+
 sys.modules['torch.vulkan'] = sys.modules[__name__]

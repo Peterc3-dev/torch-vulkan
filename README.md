@@ -78,7 +78,16 @@ attention + KV cache, kv_store.
 
 ```bash
 # Requires a Vulkan 1.2+ driver (RADV recommended) and glslangValidator for shader build.
-cd build && cmake .. && make -j$(nproc)
+
+# 1. (Re)compile the GLSL shaders to SPIR-V (pre-built .spv files are committed,
+#    so this is only needed if you edit a shader). Targets Vulkan 1.1 / SPIR-V 1.3
+#    because the quantized kernels use subgroup ops.
+bash csrc/shaders/compile.sh
+
+# 2. Build the C++ extension.
+cmake -S . -B build && cmake --build build -j
+
+# 3. Install the Python package (build_ext also invokes CMake).
 pip install -e .
 
 python -c "import torch, torch_vulkan; print(torch_vulkan.device_name())"

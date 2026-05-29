@@ -62,6 +62,12 @@ C10_REGISTER_GUARD_IMPL(PrivateUse1, VulkanGuardImpl);
 
 // Python bindings
 void set_shader_dir(const std::string& path) {
+  // Set the shader dir on the Kompute-based VulkanContext (used by all the
+  // registered ops). The raw VulkanEngine (used only by the not-yet-wired
+  // mm_raw path) is constructed lazily and reads its directory from the
+  // TORCH_VULKAN_SHADER_DIR env var, which __init__.py points at this same
+  // directory -- so we deliberately do NOT touch VulkanEngine::instance()
+  // here, to avoid eagerly creating a second Vulkan device at import time.
   VulkanContext::instance().set_shader_dir(path);
 }
 

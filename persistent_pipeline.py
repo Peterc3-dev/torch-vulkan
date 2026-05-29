@@ -8,8 +8,6 @@ This is Phase 4 of torch-vulkan optimization.
 """
 
 import torch
-import time
-import numpy as np
 
 
 class PersistentLayerPipeline:

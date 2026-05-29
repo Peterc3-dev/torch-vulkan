@@ -1,6 +1,7 @@
 """Smoke test: matrix multiply through the Vulkan backend."""
 
 import torch
+
 import torch_vulkan
 
 
@@ -35,10 +36,22 @@ def test_mm_small():
     print("mm 2x2: PASS")
 
 
-def test_cpu_fallback():
-    # relu isn't implemented in Vulkan yet — should fall back to CPU
-    a = torch.randn(16, device="vulkan")
+def test_relu():
+    # relu IS wired to the Vulkan backend (relu.spv); verify both shape and
+    # values against the CPU reference.
+    a_cpu = torch.tensor([-2.0, -1.0, 0.0, 1.0, 2.0])
+    a = a_cpu.to("vulkan")
     b = torch.relu(a)
+    assert b.shape == a.shape
+    torch.testing.assert_close(b.cpu(), torch.relu(a_cpu), rtol=1e-3, atol=1e-3)
+    print("relu: PASS")
+
+
+def test_unimplemented_op_falls_back_to_cpu():
+    # An op with no Vulkan impl (here: sign) should route through the boxed
+    # CPU fallback registered for PrivateUse1 and still return a valid result.
+    a = torch.randn(16, device="vulkan")
+    b = torch.sign(a)
     assert b.shape == a.shape
     print("CPU fallback: PASS")
 
@@ -47,5 +60,6 @@ if __name__ == "__main__":
     test_vulkan_available()
     test_mm_small()
     test_mm_square()
-    test_cpu_fallback()
+    test_relu()
+    test_unimplemented_op_falls_back_to_cpu()
     print("\nAll tests passed.")
