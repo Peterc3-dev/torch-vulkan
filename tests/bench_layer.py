@@ -4,14 +4,19 @@ Measures per-layer overhead with and without algorithm cache.
 Focuses on the hot ops: mm, add, gelu that repeat across layers.
 """
 
-import sys
 import os
+import sys
 import time
 
-sys.path.insert(0, "/home/raz/builds/pytorch-gfx1150")
+# Allow pointing at a custom-built PyTorch without hardcoding a developer's
+# path. Set TORCH_VULKAN_PYTORCH_PATH if needed.
+_custom_torch = os.environ.get("TORCH_VULKAN_PYTORCH_PATH")
+if _custom_torch:
+    sys.path.insert(0, _custom_torch)
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import torch
+
 import torch_vulkan
 
 
@@ -23,12 +28,12 @@ def bench_mm_repeated(M, K, N, iters=20):
     b = b_cpu.to("vulkan")
 
     # Warmup (first call = cache miss)
-    c = torch.mm(a, b)
+    torch.mm(a, b)
 
     # Benchmark (subsequent calls should hit cache)
     t0 = time.perf_counter()
     for _ in range(iters):
-        c = torch.mm(a, b)
+        torch.mm(a, b)
     elapsed = (time.perf_counter() - t0) / iters
     print(f"  mm [{M}x{K}] @ [{K}x{N}]: {elapsed*1000:.2f} ms/call")
     return elapsed
@@ -41,11 +46,11 @@ def bench_add_repeated(N, iters=20):
     a = a_cpu.to("vulkan")
     b = b_cpu.to("vulkan")
 
-    c = torch.add(a, b)  # warmup
+    torch.add(a, b)  # warmup
 
     t0 = time.perf_counter()
     for _ in range(iters):
-        c = torch.add(a, b)
+        torch.add(a, b)
     elapsed = (time.perf_counter() - t0) / iters
     print(f"  add [{N}]: {elapsed*1000:.2f} ms/call")
     return elapsed
@@ -56,11 +61,11 @@ def bench_gelu_repeated(N, iters=20):
     a_cpu = torch.randn(N)
     a = a_cpu.to("vulkan")
 
-    c = torch.nn.functional.gelu(a)  # warmup
+    torch.nn.functional.gelu(a)  # warmup
 
     t0 = time.perf_counter()
     for _ in range(iters):
-        c = torch.nn.functional.gelu(a)
+        torch.nn.functional.gelu(a)
     elapsed = (time.perf_counter() - t0) / iters
     print(f"  gelu [{N}]: {elapsed*1000:.2f} ms/call")
     return elapsed

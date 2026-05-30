@@ -2,6 +2,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <cstring>
+#include <cstdlib>
 #include <algorithm>
 
 namespace torch_vulkan {
@@ -12,7 +13,16 @@ VulkanEngine& VulkanEngine::instance() {
 }
 
 VulkanEngine::VulkanEngine() {
-    shaderDir_ = "/home/raz/projects/torch-vulkan/csrc/shaders/";
+    // The shader directory is normally set at import time via
+    // setShaderDir() (driven by torch_vulkan._set_shader_dir in __init__.py).
+    // As a fallback for direct/standalone use, honour TORCH_VULKAN_SHADER_DIR
+    // so the path is never hardcoded to a developer's machine.
+    if (const char* env = std::getenv("TORCH_VULKAN_SHADER_DIR")) {
+        shaderDir_ = env;
+        if (!shaderDir_.empty() && shaderDir_.back() != '/') {
+            shaderDir_ += '/';
+        }
+    }
     initVulkan();
 }
 

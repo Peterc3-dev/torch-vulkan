@@ -4,15 +4,19 @@ Tests that the algorithm cache produces correct results and that
 repeated dispatches with the same tensor buffers hit the cache.
 """
 
-import sys
 import os
+import sys
 import time
 
-# Use the custom-built PyTorch
-sys.path.insert(0, "/home/raz/builds/pytorch-gfx1150")
+# Allow pointing at a custom-built PyTorch (e.g. a local APU build) without
+# hardcoding a developer's path. Set TORCH_VULKAN_PYTORCH_PATH if needed.
+_custom_torch = os.environ.get("TORCH_VULKAN_PYTORCH_PATH")
+if _custom_torch:
+    sys.path.insert(0, _custom_torch)
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import torch
+
 import torch_vulkan
 
 
